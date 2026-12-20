@@ -138,8 +138,8 @@ function makeTerracottaBrick(aniso: number) {
   return {
     color: finalize(cCan, true, aniso, 1, 2.2),
     bump: finalize(bCan, false, aniso, 1, 2.2),
-    tallColor: finalize(cCan, true, aniso, 0.55, 16),
-    tallBump: finalize(bCan, false, aniso, 0.55, 16),
+    tallColor: finalize(cCan, true, aniso, 0.55, 17.8),
+    tallBump: finalize(bCan, false, aniso, 0.55, 17.8),
     stiltColor: finalize(cCan, true, aniso, 0.72, 1.85),
     stiltBump: finalize(bCan, false, aniso, 0.72, 1.85),
   };

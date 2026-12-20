@@ -209,7 +209,7 @@ export default function App() {
       : activeSamplePlan?.name ?? 'Plano 3D';
 
   const titleMeta = isTowers
-    ? '20 Residential Floors · Podium Pool & Courtyard'
+    ? 'G+P1+21 & G+P1+22 Floors · Podium Pool & Courtyard'
     : arActive
       ? `${Math.round(arMetrics.targetSqFt).toLocaleString()} sq ft · ${arMetrics.widthFt.toFixed(1)} × ${arMetrics.depthFt.toFixed(1)} ft`
       : isUploadedActive

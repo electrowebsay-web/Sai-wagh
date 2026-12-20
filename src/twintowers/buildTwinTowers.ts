@@ -14,12 +14,13 @@ export interface TowerPreset {
 }
 
 export const TOWER_PRESETS: TowerPreset[] = [
-  { id: 'hero', label: 'Hero', position: [0.0, 26.0, -76.0], target: [0.0, 28.0, 0.0] },
-  { id: 'aerial', label: 'Aerial', position: [14.0, 74.0, 72.0], target: [0.0, 18.0, 2.0] },
-  { id: 'podium', label: 'Podium', position: [4.5, 16.5, -24.0], target: [0.0, 8.2, 0.0] },
-  { id: 'gate', label: 'Ground', position: [-22.0, 12.5, 48.0], target: [-2.0, 8.0, 8.0] },
-  { id: 'side', label: 'Side', position: [56.0, 32.0, 26.0], target: [0.0, 25.0, 0.0] },
-  { id: 'top', label: 'Top', position: [0.0, 112.0, 12.0], target: [0.0, 4.0, 0.0] },
+  { id: 'hero', label: 'Hero', position: [0.0, 30.0, -92.0], target: [0.0, 33.5, 0.0] },
+  { id: 'aerial', label: 'Aerial', position: [15.0, 88.0, 82.0], target: [0.0, 22.0, 2.0] },
+  { id: 'roof', label: 'Roof', position: [0.0, 82.0, 36.0], target: [0.0, 64.5, -1.0] },
+  { id: 'podium', label: 'Podium', position: [4.5, 19.5, -28.0], target: [0.0, 10.5, 0.0] },
+  { id: 'gate', label: 'Ground', position: [-22.0, 12.5, 48.0], target: [-2.0, 9.0, 8.0] },
+  { id: 'side', label: 'Side', position: [62.0, 36.0, 28.0], target: [0.0, 29.0, 0.0] },
+  { id: 'top', label: 'Top', position: [0.0, 126.0, 16.0], target: [0.0, 8.0, 0.0] },
 ];
 
 export interface TwinTowersSceneController {
@@ -40,77 +41,6 @@ function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Sculpted wheel-thrown terracotta flower pot profile using LatheGeometry
- * (tapered foot, rounded belly, flared rolled lip rim).
- */
-function createFlowerPotGeometry(): THREE.BufferGeometry {
-  const pts = [
-    new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.18, 0.0),
-    new THREE.Vector2(0.21, 0.04),
-    new THREE.Vector2(0.26, 0.24),
-    new THREE.Vector2(0.28, 0.42),
-    new THREE.Vector2(0.32, 0.48),
-    new THREE.Vector2(0.32, 0.56),
-    new THREE.Vector2(0.25, 0.56),
-    new THREE.Vector2(0.24, 0.47),
-    new THREE.Vector2(0.0, 0.47),
-  ];
-  return new THREE.LatheGeometry(pts, 14);
-}
-
-/**
- * Multi-angle cupped flower bouquet card geometry rising naturally out of each pot.
- */
-function createFlowerBouquetGeometry(): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  // 2 crossed vertical-tilted cards + 1 horizontal crown rosette so flowers look full from Hero & Aerial!
-  const cards: Array<{ rx: number; ry: number; s: number; yOff: number }> = [
-    { rx: -0.22, ry: 0.0, s: 0.78, yOff: 0.28 },
-    { rx: -0.22, ry: Math.PI / 2, s: 0.78, yOff: 0.28 },
-    { rx: -Math.PI / 2 + 0.08, ry: 0.4, s: 0.84, yOff: 0.44 },
-  ];
-
-  let offset = 0;
-  const _p = new THREE.Vector3();
-  const _n = new THREE.Vector3();
-  const _m = new THREE.Matrix4();
-  const _e = new THREE.Euler();
-
-  for (const card of cards) {
-    _e.set(card.rx, card.ry, 0, 'YXZ');
-    _m.makeRotationFromEuler(_e);
-    const hs = card.s / 2;
-    const verts = [
-      [-hs, -hs, 0],
-      [hs, -hs, 0],
-      [hs, hs, 0],
-      [-hs, hs, 0],
-    ];
-    for (const [vx, vy, vz] of verts) {
-      _p.set(vx, vy, vz).applyMatrix4(_m);
-      positions.push(_p.x, _p.y + card.yOff, _p.z);
-      _n.set(0, 0.88, 0.45).normalize();
-      normals.push(_n.x, _n.y, _n.z);
-    }
-    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-    indices.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3);
-    offset += 4;
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
 }
 
 export function buildTwinTowersScene(
@@ -230,37 +160,6 @@ export function buildTwinTowersScene(
     opacity: 0.36,
     depthWrite: false,
     side: THREE.DoubleSide,
-  });
-
-  // Rich kiln-fired ribbed terracotta flower pot & high-detail blooming flower petal materials
-  const flowerPotMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: textures.flowerPotColor,
-    bumpMap: textures.flowerPotBump,
-    bumpScale: 0.08,
-    roughness: 0.74,
-    metalness: 0.04,
-  });
-
-  const soilMat = new THREE.MeshStandardMaterial({
-    color: 0x2c2017,
-    roughness: 0.96,
-  });
-
-  const flowerPetalsMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: textures.flowerPetalsCutout,
-    alphaTest: 0.28,
-    side: THREE.DoubleSide,
-    roughness: 0.62,
-  });
-
-  const potStemMat = new THREE.MeshStandardMaterial({
-    color: 0x456b2e,
-    map: textures.leafClusterCutout,
-    alphaTest: 0.35,
-    side: THREE.DoubleSide,
-    roughness: 0.78,
   });
 
   const woodSlatMat = new THREE.MeshStandardMaterial({
@@ -387,88 +286,288 @@ export function buildTwinTowersScene(
     nightGlowGroup.add(m);
   }
 
-  // Batched 3D terracotta flower pots, dark soil, basal leaves & blooming flowers across ALL balconies!
-  const potMatrices: THREE.Matrix4[] = [];
-  const flowerEntries: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
-  const _dummy = new THREE.Object3D();
+  // Exact floor-by-floor structure verified against both reference elevations:
+  //   Ground Stilt Parking (G) + Podium Level 1 Parking (P1) + Backlit Jaali Mezzanine (J)
+  //   Tower A (West, Wide-Balcony):  G + P1 + J + 21 residential floors (64.00m residential top)
+  //   Tower B (East, Central-Notch): G + P1 + J + 22 residential floors (66.65m residential top, +1 floor!)
+  const STILT_G_H = 2.85;
+  const STILT_P1_H = 2.65;
+  const JAALI_H = 2.85;
+  const P1_FLOOR_Y = STILT_G_H;
+  const JAALI_BASE_Y = STILT_G_H + STILT_P1_H; // 5.50m
+  const BASE_Y = JAALI_BASE_Y + JAALI_H; // 8.35m residential transfer datum
+  const PODIUM_DECK_Y = JAALI_BASE_Y + 1.85; // 7.35m swimming pool & lawn deck
+  const FLOOR_H = 2.65;
+  const FLOORS_A = 21;
+  const FLOORS_B = 22;
+  const TOWER_W = 17.4;
+  const TOWER_D = 16.4;
+  const TOWER_X_OFF = 13.4;
 
-  const FLOWER_PALETTE = [
-    0xe85d4a, // Coral red
-    0xf2b134, // Marigold gold
-    0xd94b86, // Bougainvillea magenta
-    0xf27d60, // Warm salmon peach
-    0x9b6ed9, // Lavender violet
-    0xf7efe4, // Cream white
-  ];
+  const carColors = [0xeaeaea, 0x2e3238, 0xbfc4ca, 0x4b5563, 0xd8dce0, 0x7c463c];
 
-  function addPlanterFoliageRun(
-    x: number,
-    y: number,
-    z: number,
-    length: number,
-    depth: number,
-    alongX: boolean,
-    bloomType: 'green' | 'coral' | 'gold',
+  // Shared helper for crisp stepped roof membrane deck with notched corner recesses
+  function createSteppedDeckGeo(w: number, d: number, notchW: number, notchD: number): THREE.ExtrudeGeometry {
+    const hw = w / 2;
+    const hd = d / 2;
+    const s = new THREE.Shape();
+    s.moveTo(-hw + notchW, -hd);
+    s.lineTo(hw - notchW, -hd);
+    s.lineTo(hw - notchW, -hd + notchD);
+    s.lineTo(hw, -hd + notchD);
+    s.lineTo(hw, hd - notchD);
+    s.lineTo(hw - notchW, hd - notchD);
+    s.lineTo(hw - notchW, hd);
+    s.lineTo(-hw + notchW, hd);
+    s.lineTo(-hw + notchW, hd - notchD);
+    s.lineTo(-hw, hd - notchD);
+    s.lineTo(-hw, -hd + notchD);
+    s.lineTo(-hw + notchW, -hd + notchD);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.55, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }
+
+  // Helper for walled hollow parapet rectangle (creates real recessed inner terrace/well!)
+  function addWalledParapet(
+    parent: THREE.Group,
+    cx: number,
+    yBase: number,
+    cz: number,
+    w: number,
+    d: number,
+    h: number,
+    thick: number,
+    wallMat: THREE.Material,
+    copingMat: THREE.Material,
+    innerDeckMat?: THREE.Material,
   ) {
-    // Space sculpted 3D flower pots naturally along each balcony planter box
-    const steps = Math.max(2, Math.round(length / 1.15));
-    for (let i = 0; i < steps; i++) {
-      const t = steps === 1 ? 0 : i / (steps - 1) - 0.5;
-      const ox = alongX ? t * (length - 0.65) : (rand() - 0.5) * depth * 0.22;
-      const oz = alongX ? (rand() - 0.5) * depth * 0.22 : t * (length - 0.65);
-      const s = 0.88 + rand() * 0.22;
-
-      _dummy.position.set(x + ox, y + 0.16, z + oz);
-      _dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      _dummy.scale.set(s, s, s);
-      _dummy.updateMatrix();
-      potMatrices.push(_dummy.matrix.clone());
-
-      // Pick rich flower bouquet color matched to balcony theme with playful natural variation
-      const baseColor =
-        bloomType === 'coral'
-          ? rand() > 0.35
-            ? 0xe85d4a
-            : 0xd94b86
-          : bloomType === 'gold'
-            ? rand() > 0.35
-              ? 0xf2b134
-              : 0xf27d60
-            : FLOWER_PALETTE[Math.floor(rand() * FLOWER_PALETTE.length)];
-
-      _dummy.position.set(x + ox, y + 0.16 + 0.44 * s, z + oz);
-      _dummy.rotation.set((rand() - 0.5) * 0.12, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
-      const fs = s * (0.95 + rand() * 0.25);
-      _dummy.scale.set(fs, fs, fs);
-      _dummy.updateMatrix();
-      flowerEntries.push({ matrix: _dummy.matrix.clone(), colorHex: baseColor });
+    for (const pz of [-d / 2 + thick / 2, d / 2 - thick / 2]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, thick), wallMat);
+      wall.position.set(cx, yBase + h / 2, cz + pz);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      parent.add(wall);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.2, thick + 0.12), copingMat);
+      cap.position.set(cx, yBase + h + 0.08, cz + pz);
+      parent.add(cap);
+    }
+    for (const px of [-w / 2 + thick / 2, w / 2 - thick / 2]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(thick, h, d - thick * 2), wallMat);
+      wall.position.set(cx + px, yBase + h / 2, cz);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      parent.add(wall);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(thick + 0.12, 0.2, d - thick * 2 + 0.14), copingMat);
+      cap.position.set(cx + px, yBase + h + 0.08, cz);
+      parent.add(cap);
+    }
+    if (innerDeckMat) {
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.4, w - thick * 1.8), 0.3, Math.max(0.4, d - thick * 1.8)),
+        innerDeckMat,
+      );
+      floor.position.set(cx, yBase + h * 0.45, cz);
+      floor.receiveShadow = true;
+      parent.add(floor);
     }
   }
 
-  const FLOORS = 20;
-  const STILT_H = 3.6;
-  const JAALI_H = 3.0;
-  const BASE_Y = STILT_H + JAALI_H; // 6.6m podium deck height
-  const FLOOR_H = 2.65;
-  const TOTAL_RES_H = FLOORS * FLOOR_H; // 53.0m
-  const TOWER_TOP_Y = BASE_Y + TOTAL_RES_H; // 59.6m
-  const TOWER_W = 16.0;
-  const TOWER_D = 16.0;
+  // Deep rooftop crown for Tower A (West, Wide-Balcony, 21 residential floors):
+  // Stepped corner terrace wings + hollow wide horizontal terracotta brick penthouse core
+  // + front lower stepped brick wing & corner pilasters + proud fluted charcoal fin caps.
+  function buildTowerACrown(t: THREE.Group, topY: number) {
+    const parapetH = 2.05;
+    const deckGeo = createSteppedDeckGeo(TOWER_W - 0.3, TOWER_D - 0.3, 1.55, 2.05);
+    const deck = new THREE.Mesh(deckGeo, charcoalMat);
+    deck.position.y = topY;
+    deck.receiveShadow = true;
+    t.add(deck);
+
+    // Front (South) & Back (North) recessed horizontal brick parapet walls with concrete coping
+    for (const zSign of [-1, 1]) {
+      const pz = zSign * (TOWER_D / 2 - 0.55);
+      const pw = new THREE.Mesh(new THREE.BoxGeometry(TOWER_W - 2.6, parapetH, 0.65), brickMat);
+      pw.position.set(0, topY + parapetH / 2 + 0.1, pz);
+      pw.castShadow = true;
+      pw.receiveShadow = true;
+      t.add(pw);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(TOWER_W - 2.4, 0.22, 0.8), slabLightMat);
+      cap.position.set(0, topY + parapetH + 0.2, pz);
+      t.add(cap);
+
+      // Stepped corner cheek parapet returns flanking the corner terrace notches
+      for (const xSign of [-1, 1]) {
+        const cornerBlock = new THREE.Mesh(new THREE.BoxGeometry(1.75, parapetH - 0.2, 2.2), charcoalMat);
+        cornerBlock.position.set(xSign * (TOWER_W / 2 - 1.05), topY + (parapetH - 0.2) / 2 + 0.1, zSign * (TOWER_D / 2 - 1.35));
+        cornerBlock.castShadow = true;
+        t.add(cornerBlock);
+        const cornerCap = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.2, 2.34), slabLightMat);
+        cornerCap.position.set(xSign * (TOWER_W / 2 - 1.05), topY + parapetH + 0.0, zSign * (TOWER_D / 2 - 1.35));
+        t.add(cornerCap);
+      }
+    }
+
+    // East & West stepped side parapets
+    for (const xSign of [-1, 1]) {
+      const px = xSign * (TOWER_W / 2 - 0.45);
+      const midLen = TOWER_D - 4.4;
+      const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.65, parapetH - 0.15, midLen), charcoalMat);
+      sideW.position.set(px, topY + (parapetH - 0.15) / 2 + 0.1, 0);
+      sideW.castShadow = true;
+      t.add(sideW);
+      const sideCap = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.2, midLen + 0.18), slabLightMat);
+      sideCap.position.set(px, topY + parapetH + 0.02, 0);
+      t.add(sideCap);
+    }
+
+    // Signature wide horizontal terracotta brick U-walled penthouse core (hollow recessed well!)
+    addWalledParapet(t, 0, topY + 0.45, -1.6, 10.6, 5.2, 3.65, 0.68, brickMat, slabLightMat, charcoalMat);
+
+    // Lower stepped front terracotta fascia apron in front of the penthouse core
+    const apronWall = new THREE.Mesh(new THREE.BoxGeometry(13.2, 2.25, 2.1), brickMat);
+    apronWall.position.set(0, topY + 1.55, 1.55);
+    apronWall.castShadow = true;
+    apronWall.receiveShadow = true;
+    t.add(apronWall);
+    const apronCap = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.22, 2.26), slabLightMat);
+    apronCap.position.set(0, topY + 2.72, 1.55);
+    t.add(apronCap);
+
+    // Small raised concrete corner pilasters / vent shafts flanking the stepped brick crown
+    for (const px of [-5.8, 5.8]) {
+      for (const pz of [-4.6, 0.6]) {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.9, 1.05), slabLightMat);
+        pilaster.position.set(px, topY + 1.65, pz);
+        pilaster.castShadow = true;
+        t.add(pilaster);
+      }
+    }
+
+    // Dark recessed louvered mechanical enclosure on South-West corner of roof deck
+    const swMech = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.85, 2.3), metalCapMat);
+    swMech.position.set(-6.15, topY + 1.35, 5.5);
+    swMech.castShadow = true;
+    t.add(swMech);
+  }
+
+  // Deep rooftop crown for Tower B (East, Central-Notch, 22 residential floors):
+  // Split front/back brick parapet + Z-stepped charcoal corner terraces
+  // + full-depth cruciform / T-shaped North-South terracotta spine core with flanking concrete lift wings.
+  function buildTowerBCrown(t: THREE.Group, topY: number) {
+    const parapetH = 2.05;
+    const deckGeo = createSteppedDeckGeo(TOWER_W - 0.2, TOWER_D - 0.2, 1.95, 2.45);
+    const deck = new THREE.Mesh(deckGeo, charcoalMat);
+    deck.position.y = topY;
+    deck.receiveShadow = true;
+    t.add(deck);
+
+    // Split front & back terracotta brick parapets leaving the central vertical notch wide open!
+    const halfSpanW = (TOWER_W - 2.3) / 2 - 1.35;
+    for (const zSign of [-1, 1]) {
+      const pz = zSign * (TOWER_D / 2 - 0.55);
+      for (const xSign of [-1, 1]) {
+        const pw = new THREE.Mesh(new THREE.BoxGeometry(halfSpanW, parapetH, 0.68), brickMat);
+        pw.position.set(xSign * (1.2 + halfSpanW / 2), topY + parapetH / 2 + 0.1, pz);
+        pw.castShadow = true;
+        pw.receiveShadow = true;
+        t.add(pw);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(halfSpanW + 0.16, 0.22, 0.82), slabLightMat);
+        cap.position.set(xSign * (1.2 + halfSpanW / 2), topY + parapetH + 0.2, pz);
+        t.add(cap);
+
+        // Stepped Z-profile corner wing block (inset at corners)
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(1.9, parapetH + 0.35, 2.35), charcoalMat);
+        wing.position.set(xSign * (TOWER_W / 2 - 1.15), topY + (parapetH + 0.35) / 2 + 0.08, zSign * (TOWER_D / 2 - 2.15));
+        wing.castShadow = true;
+        t.add(wing);
+        const wCap = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.2, 2.48), slabLightMat);
+        wCap.position.set(xSign * (TOWER_W / 2 - 1.15), topY + parapetH + 0.5, zSign * (TOWER_D / 2 - 2.15));
+        t.add(wCap);
+      }
+    }
+
+    // Outer stepped charcoal side parapets running along middle depth
+    for (const xSign of [-1, 1]) {
+      const px = xSign * (TOWER_W / 2 - 0.45);
+      const midLen = TOWER_D - 5.2;
+      const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.68, parapetH + 0.2, midLen), charcoalMat);
+      sideW.position.set(px, topY + (parapetH + 0.2) / 2 + 0.1, 0);
+      sideW.castShadow = true;
+      t.add(sideW);
+      const sideCap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.2, midLen + 0.2), slabLightMat);
+      sideCap.position.set(px, topY + parapetH + 0.38, 0);
+      t.add(sideCap);
+
+      // Small roof exhaust hatches / service vents on flat grey side decks
+      const hatch = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.65, 1.45), metalCapMat);
+      hatch.position.set(xSign * 5.25, topY + 0.85, 2.2);
+      hatch.castShadow = true;
+      t.add(hatch);
+    }
+
+    // SIGNATURE full-depth North-South terracotta spine core with hollow concrete trench channel
+    addWalledParapet(
+      t,
+      0,
+      topY + 0.45,
+      0,
+      2.9,
+      TOWER_D - 0.9,
+      3.55,
+      0.56,
+      charcoalMat,
+      slabLightMat,
+      charcoalMat,
+    );
+    // Prominent warm terracotta brick front & back head-walls rising proudly above central notch
+    for (const zSign of [-1, 1]) {
+      const headWall = new THREE.Mesh(new THREE.BoxGeometry(2.96, 3.85, 1.65), brickMat);
+      headWall.position.set(0, topY + 2.35, zSign * (TOWER_D / 2 - 1.35));
+      headWall.castShadow = true;
+      t.add(headWall);
+      const headCap = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 1.78), slabLightMat);
+      headCap.position.set(0, topY + 4.32, zSign * (TOWER_D / 2 - 1.35));
+      t.add(headCap);
+    }
+
+    // Flanking perpendicular East-West lift-machine / water-tank rooms forming the exact cruciform T-shape!
+    const westCore = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.25, 4.4), charcoalMat);
+    westCore.position.set(-2.95, topY + 2.1, -0.8);
+    westCore.castShadow = true;
+    t.add(westCore);
+    const westCap = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.24, 4.58), slabLightMat);
+    westCap.position.set(-2.95, topY + 3.82, -0.8);
+    t.add(westCap);
+
+    const eastCore = new THREE.Mesh(new THREE.BoxGeometry(2.75, 2.75, 4.1), slabLightMat);
+    eastCore.position.set(2.7, topY + 1.85, -0.8);
+    eastCore.castShadow = true;
+    t.add(eastCore);
+    const eastCap = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.22, 4.28), charcoalMat);
+    eastCap.position.set(2.7, topY + 3.3, -0.8);
+    t.add(eastCap);
+  }
 
   function buildTower(cx: number, variant: 'A' | 'B'): THREE.Group {
     const t = new THREE.Group();
     t.name = variant === 'A' ? 'tower-a-west' : 'tower-b-east';
     t.position.set(cx, 0, 0);
 
+    const floors = variant === 'A' ? FLOORS_A : FLOORS_B;
+    const totalResH = floors * FLOOR_H;
+    const towerTopY = BASE_Y + totalResH;
+
     // Grounded soft AO contact shadow underneath the tower footprint
-    const towerAo = new THREE.Mesh(new THREE.PlaneGeometry(TOWER_W + 7, TOWER_D + 7), aoGroundMat);
+    const towerAo = new THREE.Mesh(new THREE.PlaneGeometry(TOWER_W + 7.5, TOWER_D + 7.5), aoGroundMat);
     towerAo.rotation.x = -Math.PI / 2;
     towerAo.position.y = 0.08;
     t.add(towerAo);
 
-    const coreH = TOWER_TOP_Y - 0.05;
+    const coreH = towerTopY - 0.05;
     const innerCore = new THREE.Mesh(
-      new THREE.BoxGeometry(TOWER_W - 2.4, coreH - BASE_Y, TOWER_D - 2.4),
+      new THREE.BoxGeometry(TOWER_W - 2.3, coreH - BASE_Y, TOWER_D - 2.3),
       charcoalMat,
     );
     innerCore.position.y = BASE_Y + (coreH - BASE_Y) / 2;
@@ -476,77 +575,149 @@ export function buildTwinTowersScene(
     innerCore.receiveShadow = true;
     t.add(innerCore);
 
-    // Ground-floor Stilt Structural Piers with true-scale brick texture, carved granite plinth base, & capital collar!
-    const pierX = [-7.35, -3.7, 0, 3.7, 7.35];
-    const pierZ = [-7.35, -2.5, 2.5, 7.35];
-    const plinthGeo = new THREE.BoxGeometry(1.26, 0.56, 1.26);
-    const collarGeo = new THREE.BoxGeometry(1.18, 0.16, 1.18);
-    const shaftGeo = new THREE.BoxGeometry(1.04, STILT_H - 0.72, 1.04);
-    const capGeo = new THREE.BoxGeometry(1.24, 0.24, 1.24);
+    // Double-Deck Stilt Structural Piers (G + P1 parking decks!) with true-scale brick & granite bases
+    const pierX = [-8.0, -4.0, 0, 4.0, 8.0];
+    const pierZ = [-7.45, -2.5, 2.5, 7.45];
+    const plinthGeo = new THREE.BoxGeometry(1.24, 0.52, 1.24);
+    const collarGeo = new THREE.BoxGeometry(1.14, 0.14, 1.14);
+    const gShaftGeo = new THREE.BoxGeometry(1.0, STILT_G_H - 0.66, 1.0);
+    const p1ShaftGeo = new THREE.BoxGeometry(0.96, STILT_P1_H - 0.18, 0.96);
+    const capGeo = new THREE.BoxGeometry(1.2, 0.2, 1.2);
     for (const px of pierX) {
       for (const pz of pierZ) {
         if (Math.abs(px) < 6 && Math.abs(pz) < 6) continue;
         const pGroup = new THREE.Group();
         pGroup.position.set(px, 0, pz);
 
+        // Ground (G) pier with granite plinth & dark metal reveal collar
         const base = new THREE.Mesh(plinthGeo, stonePlinthMat);
-        base.position.y = 0.28;
+        base.position.y = 0.26;
         base.castShadow = true;
         base.receiveShadow = true;
         pGroup.add(base);
 
         const lowCollar = new THREE.Mesh(collarGeo, metalCapMat);
-        lowCollar.position.y = 0.6;
+        lowCollar.position.y = 0.56;
         pGroup.add(lowCollar);
 
-        const shaft = new THREE.Mesh(shaftGeo, stiltBrickMat);
-        shaft.position.y = 0.68 + (STILT_H - 0.72) / 2;
-        shaft.castShadow = true;
-        shaft.receiveShadow = true;
-        pGroup.add(shaft);
+        const gShaft = new THREE.Mesh(gShaftGeo, stiltBrickMat);
+        gShaft.position.y = 0.63 + (STILT_G_H - 0.66) / 2;
+        gShaft.castShadow = true;
+        gShaft.receiveShadow = true;
+        pGroup.add(gShaft);
+
+        // P1 Upper parking deck pier
+        const p1Shaft = new THREE.Mesh(p1ShaftGeo, slabLightMat);
+        p1Shaft.position.y = P1_FLOOR_Y + 0.18 + (STILT_P1_H - 0.18) / 2;
+        p1Shaft.castShadow = true;
+        p1Shaft.receiveShadow = true;
+        pGroup.add(p1Shaft);
 
         const cap = new THREE.Mesh(capGeo, stonePlinthMat);
-        cap.position.y = STILT_H - 0.12;
+        cap.position.y = JAALI_BASE_Y - 0.1;
         pGroup.add(cap);
 
         t.add(pGroup);
       }
     }
 
-    const stiltCeiling = new THREE.Mesh(
-      new THREE.BoxGeometry(TOWER_W + 0.1, 0.36, TOWER_D + 0.1),
+    // P1 Parking Floor Slab + Signature Warm Terracotta Brick Fascia Beam (matching _crop_twilight_bases!)
+    const p1Slab = new THREE.Mesh(
+      new THREE.BoxGeometry(TOWER_W + 0.2, 0.34, TOWER_D + 0.2),
       slabLightMat,
     );
-    stiltCeiling.position.y = STILT_H;
-    t.add(stiltCeiling);
+    p1Slab.position.y = P1_FLOOR_Y + 0.08;
+    p1Slab.receiveShadow = true;
+    t.add(p1Slab);
 
-    // Warm stilt bay ceiling halos + paved light pools underneath stilts
-    for (const gx of [-5.2, 0, 5.2]) {
-      for (const gz of [-5.6, 5.6]) {
-        addWarmGlow(cx + gx, STILT_H - 0.45, gz, 5.8);
-        addGroundLightPool(cx + gx, 0.09, gz, 8.2);
+    for (const zSign of [-1, 1]) {
+      const fBeam = new THREE.Mesh(new THREE.BoxGeometry(TOWER_W + 0.28, 0.62, 0.42), brickMat);
+      fBeam.position.set(0, P1_FLOOR_Y + 0.3, zSign * (TOWER_D / 2 - 0.04));
+      t.add(fBeam);
+    }
+    for (const xSign of [-1, 1]) {
+      const sBeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, TOWER_D + 0.2), brickMat);
+      sBeam.position.set(xSign * (TOWER_W / 2 - 0.04), P1_FLOOR_Y + 0.3, 0);
+      t.add(sBeam);
+    }
+
+    // Inner recessed P1 garage core wall (keeps openings realistically deep with visible parked cars!)
+    const p1Core = new THREE.Mesh(
+      new THREE.BoxGeometry(TOWER_W - 6.8, STILT_P1_H - 0.2, TOWER_D - 6.8),
+      charcoalMat,
+    );
+    p1Core.position.y = P1_FLOOR_Y + STILT_P1_H / 2;
+    t.add(p1Core);
+
+    // Park REAL contoured cars INSIDE the visible P1 upper parking deck on both faces!
+    const p1CarSlots: Array<[number, number, number]> =
+      variant === 'A'
+        ? [
+            [-6.0, 5.1, 0],
+            [-2.0, 5.1, 0],
+            [2.0, 5.1, 0],
+            [6.0, -5.1, Math.PI],
+            [2.0, -5.1, Math.PI],
+            [-2.0, -5.1, Math.PI],
+          ]
+        : [
+            [-6.0, 5.1, 0],
+            [6.0, 5.1, 0],
+            [-6.0, -5.1, Math.PI],
+            [6.0, -5.1, Math.PI],
+          ];
+    p1CarSlots.forEach(([px, pz, yaw], idx) => {
+      t.add(
+        buildParkedCar(
+          px,
+          P1_FLOOR_Y + 0.26,
+          pz,
+          yaw,
+          carColors[(idx + (variant === 'A' ? 0 : 2)) % carColors.length],
+          headlightMat,
+          taillightMat,
+          textures,
+        ),
+      );
+    });
+
+    const p1Ceiling = new THREE.Mesh(
+      new THREE.BoxGeometry(TOWER_W + 0.14, 0.34, TOWER_D + 0.14),
+      slabLightMat,
+    );
+    p1Ceiling.position.y = JAALI_BASE_Y;
+    t.add(p1Ceiling);
+
+    // Warm stilt bay ceiling halos + paved light pools underneath G & P1 decks
+    for (const gx of [-5.8, 0, 5.8]) {
+      for (const gz of [-5.8, 5.8]) {
+        addWarmGlow(cx + gx, STILT_G_H - 0.35, gz, 5.6);
+        addWarmGlow(cx + gx, JAALI_BASE_Y - 0.35, gz, 5.2);
+        addGroundLightPool(cx + gx, 0.09, gz, 8.4);
       }
     }
 
-    // Level 1 Podium Band with signature backlit geometric JAALI screens
+    // Level 2 Podium Amenities Band with signature backlit geometric JAALI screens
     const jaaliBody = new THREE.Mesh(
-      new THREE.BoxGeometry(TOWER_W - 0.6, JAALI_H, TOWER_D - 0.6),
+      new THREE.BoxGeometry(TOWER_W - 0.5, JAALI_H, TOWER_D - 0.5),
       brickMat,
     );
-    jaaliBody.position.y = STILT_H + JAALI_H / 2;
+    jaaliBody.position.y = JAALI_BASE_Y + JAALI_H / 2;
     t.add(jaaliBody);
 
-    for (const faceZ of [-TOWER_D / 2 + 0.25, TOWER_D / 2 - 0.25]) {
-      for (const sx of [-5.0, 0, 5.0]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(3.8, JAALI_H - 0.48, 0.16), jaaliMat);
-        panel.position.set(sx, STILT_H + JAALI_H / 2, faceZ);
+    const jaaliPanelX = variant === 'A' ? [-6.0, -2.0, 2.0, 6.0] : [-6.3, -3.2, 3.2, 6.3];
+    const jaaliW = variant === 'A' ? 3.2 : 2.55;
+    for (const faceZ of [-TOWER_D / 2 + 0.22, TOWER_D / 2 - 0.22]) {
+      for (const sx of jaaliPanelX) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(jaaliW, JAALI_H - 0.52, 0.16), jaaliMat);
+        panel.position.set(sx, JAALI_BASE_Y + JAALI_H / 2, faceZ);
         t.add(panel);
       }
     }
-    for (const faceX of [-TOWER_W / 2 + 0.25, TOWER_W / 2 - 0.25]) {
+    for (const faceX of [-TOWER_W / 2 + 0.22, TOWER_W / 2 - 0.22]) {
       for (const sz of [-4.6, 4.6]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, JAALI_H - 0.48, 4.2), jaaliMat);
-        panel.position.set(faceX, STILT_H + JAALI_H / 2, sz);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, JAALI_H - 0.52, 4.2), jaaliMat);
+        panel.position.set(faceX, JAALI_BASE_Y + JAALI_H / 2, sz);
         t.add(panel);
       }
     }
@@ -560,72 +731,109 @@ export function buildTwinTowersScene(
     transferSlab.receiveShadow = true;
     t.add(transferSlab);
 
-    // Full-Height Vertical Architectural Fins & Brick Piers
+    // Full-Height Vertical Architectural Fins, Brick Piers & Core Columns
     if (variant === 'A') {
-      for (const faceZ of [-TOWER_D / 2 + 0.2, TOWER_D / 2 - 0.2]) {
+      // Tower A (West, Wide-Balcony): 2 proud fluted charcoal fins rising +1.1m ABOVE brick parapet,
+      // + signature light-cream central vertical column splitting the double-wide center balcony!
+      for (const faceZ of [-TOWER_D / 2 + 0.18, TOWER_D / 2 - 0.18]) {
         const signZ = faceZ > 0 ? 1 : -1;
-        for (const fx of [-4.85, 4.85]) {
+        for (const fx of [-5.15, 5.15]) {
+          const finH = totalResH + 2.85;
           const fin = new THREE.Mesh(
-            new THREE.BoxGeometry(1.45, TOTAL_RES_H + 1.2, 1.35),
+            new THREE.BoxGeometry(1.5, finH, 1.4),
             charcoalMat,
           );
-          fin.position.set(fx, BASE_Y + (TOTAL_RES_H + 1.2) / 2, faceZ + signZ * 0.28);
+          fin.position.set(fx, BASE_Y + finH / 2 - 0.35, faceZ + signZ * 0.3);
           fin.castShadow = true;
           fin.receiveShadow = true;
           t.add(fin);
+          const finTopCap = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.2, 1.48), metalCapMat);
+          finTopCap.position.set(fx, BASE_Y + finH - 0.25, faceZ + signZ * 0.3);
+          t.add(finTopCap);
         }
-        for (const bx of [-7.55, 7.55]) {
+        // Signature crisp light-cream central vertical column running full height!
+        const centerCol = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, totalResH + 0.4, 0.92),
+          slabLightMat,
+        );
+        centerCol.position.set(0, BASE_Y + totalResH / 2, faceZ + signZ * 0.05);
+        centerCol.castShadow = true;
+        t.add(centerCol);
+
+        // Outer terracotta corner piers
+        for (const bx of [-8.18, 8.18]) {
           const brickPier = new THREE.Mesh(
-            new THREE.BoxGeometry(0.95, TOTAL_RES_H + 0.8, 1.2),
+            new THREE.BoxGeometry(1.0, totalResH + 0.9, 1.25),
             brickPierTallMat,
           );
-          brickPier.position.set(bx, BASE_Y + (TOTAL_RES_H + 0.8) / 2, faceZ + signZ * 0.1);
+          brickPier.position.set(bx, BASE_Y + (totalResH + 0.9) / 2, faceZ + signZ * 0.1);
           brickPier.castShadow = true;
           brickPier.receiveShadow = true;
           t.add(brickPier);
 
-          // Architectural uplight cone beam washing softly upward along brick piers!
-          addUplightBeam(cx + bx, BASE_Y + 0.4, faceZ + signZ * 0.82, 3.4, 16.0, 0);
+          addUplightBeam(cx + bx, BASE_Y + 0.4, faceZ + signZ * 0.85, 3.6, 17.5, 0);
         }
-        for (const mx of [-1.6, 1.6]) {
-          const mull = new THREE.Mesh(new THREE.BoxGeometry(0.58, TOTAL_RES_H, 0.8), brickPierTallMat);
-          mull.position.set(mx, BASE_Y + TOTAL_RES_H / 2, faceZ - signZ * 0.25);
+        // Slender inner brick mullions framing the wide balcony bay
+        for (const mx of [-2.45, 2.45]) {
+          const mull = new THREE.Mesh(new THREE.BoxGeometry(0.54, totalResH, 0.78), brickPierTallMat);
+          mull.position.set(mx, BASE_Y + totalResH / 2, faceZ - signZ * 0.25);
           t.add(mull);
         }
       }
     } else {
-      for (const faceZ of [-TOWER_D / 2 + 0.15, TOWER_D / 2 - 0.15]) {
+      // Tower B (East, Central-Notch): Exact 9-part facade rhythm matching _left_22.jpg:
+      // [Outer Wing] -> [Charcoal Fluted Fin] -> [Inner Bay] -> [Brick Pier] -> [DEEP DARK NOTCH]
+      for (const faceZ of [-TOWER_D / 2 + 0.14, TOWER_D / 2 - 0.14]) {
         const signZ = faceZ > 0 ? 1 : -1;
-        for (const cxOff of [-1.7, 1.7]) {
-          const spineFin = new THREE.Mesh(
-            new THREE.BoxGeometry(1.25, TOTAL_RES_H + 1.4, 1.5),
-            charcoalMat,
-          );
-          spineFin.position.set(cxOff, BASE_Y + (TOTAL_RES_H + 1.4) / 2, faceZ + signZ * 0.35);
-          spineFin.castShadow = true;
-          spineFin.receiveShadow = true;
-          t.add(spineFin);
-        }
+
+        // Deep dark recessed central corridor shaft running from Ground (G) past roof parapet!
+        const shaftH = towerTopY - STILT_G_H + 1.8;
         const recess = new THREE.Mesh(
-          new THREE.BoxGeometry(2.1, TOTAL_RES_H + 0.8, 0.5),
+          new THREE.BoxGeometry(2.15, shaftH, 0.85),
           windowDarkMat,
         );
-        recess.position.set(0, BASE_Y + (TOTAL_RES_H + 0.8) / 2, faceZ - signZ * 0.55);
+        recess.position.set(0, STILT_G_H + shaftH / 2, faceZ - signZ * 0.62);
         t.add(recess);
 
-        for (const bx of [-7.35, -4.45, 4.45, 7.35]) {
+        // Two dark charcoal inner cheek walls framing the central notch
+        for (const nx of [-1.2, 1.2]) {
+          const cheek = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, shaftH + 0.4, 1.55),
+            charcoalMat,
+          );
+          cheek.position.set(nx, STILT_G_H + shaftH / 2, faceZ + signZ * 0.15);
+          cheek.castShadow = true;
+          t.add(cheek);
+        }
+
+        // Tall slim terracotta brick piers flanking the central notch
+        for (const bx of [-1.82, 1.82, -8.12, 8.12]) {
+          const pierW = Math.abs(bx) > 5 ? 1.05 : 0.72;
           const brickPier = new THREE.Mesh(
-            new THREE.BoxGeometry(1.1, TOTAL_RES_H + 0.8, 1.2),
+            new THREE.BoxGeometry(pierW, totalResH + 1.0, 1.2),
             brickPierTallMat,
           );
-          brickPier.position.set(bx, BASE_Y + (TOTAL_RES_H + 0.8) / 2, faceZ + signZ * 0.18);
+          brickPier.position.set(bx, BASE_Y + (totalResH + 1.0) / 2, faceZ + signZ * 0.18);
           brickPier.castShadow = true;
           brickPier.receiveShadow = true;
           t.add(brickPier);
 
-          if (Math.abs(bx) > 6) {
-            addUplightBeam(cx + bx, BASE_Y + 0.4, faceZ + signZ * 0.9, 3.6, 17.5, 0);
+          if (Math.abs(bx) > 5) {
+            addUplightBeam(cx + bx, BASE_Y + 0.4, faceZ + signZ * 0.92, 3.8, 19.0, 0);
           }
+        }
+
+        // Proud tall fluted charcoal structural fins separating inner bays from outer wing balconies!
+        for (const fx of [-5.1, 5.1]) {
+          const finH = totalResH + 2.5;
+          const outerFin = new THREE.Mesh(
+            new THREE.BoxGeometry(1.38, finH, 1.48),
+            charcoalMat,
+          );
+          outerFin.position.set(fx, BASE_Y + finH / 2 - 0.25, faceZ + signZ * 0.34);
+          outerFin.castShadow = true;
+          outerFin.receiveShadow = true;
+          t.add(outerFin);
         }
       }
     }
@@ -636,23 +844,23 @@ export function buildTwinTowersScene(
       for (const pz of [-5.2, 0, 5.2]) {
         const isDark = Math.abs(pz) < 1;
         const fin = new THREE.Mesh(
-          new THREE.BoxGeometry(1.25, TOTAL_RES_H + 0.8, isDark ? 1.85 : 1.05),
+          new THREE.BoxGeometry(1.25, totalResH + 0.9, isDark ? 1.9 : 1.05),
           isDark ? charcoalMat : brickPierTallMat,
         );
-        fin.position.set(faceX + signX * 0.18, BASE_Y + (TOTAL_RES_H + 0.8) / 2, pz);
+        fin.position.set(faceX + signX * 0.18, BASE_Y + (totalResH + 0.9) / 2, pz);
         fin.castShadow = true;
         fin.receiveShadow = true;
         t.add(fin);
       }
     }
 
-    // All 20 Residential Floors: windows, slab ledges, soffit glow, glass rails + metal cap, planters
-    const winGeo = new THREE.PlaneGeometry(3.0, FLOOR_H - 0.48);
-    const smallWinGeo = new THREE.PlaneGeometry(2.3, FLOOR_H - 0.48);
-    const soffitGeo = new THREE.PlaneGeometry(7.6, 0.72);
+    // Residential Floors (21 on Tower A, 22 on Tower B): slabs, windows, soffit glow, clean glass rails
+    const winGeo = new THREE.PlaneGeometry(2.85, FLOOR_H - 0.48);
+    const smallWinGeo = new THREE.PlaneGeometry(2.25, FLOOR_H - 0.48);
+    const soffitGeo = new THREE.PlaneGeometry(variant === 'A' ? 8.6 : 2.9, 0.72);
     soffitGeo.rotateX(Math.PI / 2);
 
-    for (let fl = 0; fl < FLOORS; fl++) {
+    for (let fl = 0; fl < floors; fl++) {
       const fy = BASE_Y + fl * FLOOR_H;
       const slabY = fy + FLOOR_H - 0.16;
 
@@ -668,19 +876,22 @@ export function buildTwinTowersScene(
         const fz = faceDir * (TOWER_D / 2 - 1.15);
         const balZ = faceDir * (TOWER_D / 2 + 0.36);
 
-        // Soft warm recessed ceiling soffit downlight glow beneath every balcony overhang
-        const soffit = new THREE.Mesh(soffitGeo, soffitGlowMat);
-        soffit.position.set(cx, slabY - 0.18, faceDir * (TOWER_D / 2 - 0.25));
-        nightGlowGroup.add(soffit);
-
         if (variant === 'A') {
-          for (const wx of [-3.2, 0, 3.2]) {
-            const win = new THREE.Mesh(winGeo, fl % 5 === 3 && wx === 0 ? windowDarkMat : windowMat);
+          const soffit = new THREE.Mesh(soffitGeo, soffitGlowMat);
+          soffit.position.set(cx, slabY - 0.18, faceDir * (TOWER_D / 2 - 0.25));
+          nightGlowGroup.add(soffit);
+
+          // Wide center dual-bay + left/right inner & outer windows
+          for (const wx of [-3.55, -1.22, 1.22, 3.55]) {
+            const win = new THREE.Mesh(
+              smallWinGeo,
+              (fl + Math.round(wx)) % 5 === 0 ? windowDarkMat : windowMat,
+            );
             win.position.set(wx, fy + FLOOR_H * 0.46, fz + faceDir * 0.05);
             if (faceDir < 0) win.rotation.y = Math.PI;
             t.add(win);
           }
-          for (const wx of [-6.25, 6.25]) {
+          for (const wx of [-6.8, 6.8]) {
             const sw = new THREE.Mesh(
               smallWinGeo,
               (fl + (wx > 0 ? 1 : 0)) % 4 === 0 ? windowDarkMat : windowMat,
@@ -690,71 +901,83 @@ export function buildTwinTowersScene(
             t.add(sw);
           }
 
-          const bloom: 'green' | 'coral' | 'gold' =
-            fl % 6 === 2 ? 'coral' : fl % 5 === 4 ? 'gold' : 'green';
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.56, 0.08), glassRailMat);
+          // Clean dark-capped glass balustrade across the wide central sky balcony
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.56, 0.08), glassRailMat);
           rail.position.set(0, fy + 0.72, balZ - faceDir * 0.12);
           t.add(rail);
-          const railCap = new THREE.Mesh(new THREE.BoxGeometry(8.26, 0.07, 0.12), metalCapMat);
+          const railCap = new THREE.Mesh(new THREE.BoxGeometry(8.76, 0.07, 0.12), metalCapMat);
           railCap.position.set(0, fy + 1.0, balZ - faceDir * 0.12);
           t.add(railCap);
 
-          const pBoxC = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.42, 0.62), slabLightMat);
+          // Alternating clean concrete/brick ledge aprons (zero flower pots!)
+          const pBoxC = new THREE.Mesh(
+            new THREE.BoxGeometry(8.6, 0.42, 0.62),
+            fl % 3 === 0 ? brickMat : slabLightMat,
+          );
           pBoxC.position.set(0, fy + 0.24, balZ + faceDir * 0.05);
           t.add(pBoxC);
-          addPlanterFoliageRun(cx, fy + 0.24, balZ + faceDir * 0.18, 7.6, 0.52, true, bloom);
 
-          for (const sx of [-6.2, 6.2]) {
+          for (const sx of [-6.8, 6.8]) {
             const sideBox = new THREE.Mesh(
-              new THREE.BoxGeometry(2.6, 0.5, 0.85),
+              new THREE.BoxGeometry(2.7, 0.5, 0.88),
               fl % 2 === 0 ? brickMat : slabLightMat,
             );
-            sideBox.position.set(sx, fy + 0.28, balZ + faceDir * 0.14);
+            sideBox.position.set(sx, fy + 0.28, balZ + faceDir * 0.16);
             sideBox.castShadow = true;
             t.add(sideBox);
-            addPlanterFoliageRun(cx + sx, fy + 0.28, balZ + faceDir * 0.24, 2.3, 0.55, true, bloom);
           }
         } else {
-          for (const wx of [-5.85, -3.1, 3.1, 5.85]) {
+          // Tower B: Outer & Inner windows flanking central dark corridor notch
+          for (const wx of [-6.65, -3.45, 3.45, 6.65]) {
             const sw = new THREE.Mesh(
-              smallWinGeo,
+              winGeo,
               (fl + (wx > 0 ? 2 : 0)) % 5 === 0 ? windowDarkMat : windowMat,
             );
             sw.position.set(wx, fy + FLOOR_H * 0.46, fz + faceDir * 0.05);
             if (faceDir < 0) sw.rotation.y = Math.PI;
             t.add(sw);
           }
-          if (fl % 2 === 0) {
-            const slitLight = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.08), windowMat);
-            slitLight.position.set(0, fy + 1.0, faceDir * (TOWER_D / 2 - 0.5));
-            t.add(slitLight);
-          }
 
-          const bloom: 'green' | 'coral' | 'gold' =
-            fl % 5 === 1 ? 'coral' : fl % 6 === 3 ? 'gold' : 'green';
+          // Warm-lit horizontal corridor window slit on EVERY residential floor inside the central notch!
+          const slitLight = new THREE.Mesh(
+            new THREE.BoxGeometry(1.18, 0.72, 0.08),
+            fl === floors - 1 ? windowDarkMat : windowMat,
+          );
+          slitLight.position.set(0, fy + FLOOR_H * 0.48, faceDir * (TOWER_D / 2 - 0.18));
+          t.add(slitLight);
+
+          // Recessed warm soffit glow under each outer wing balcony
           for (const side of [-1, 1]) {
-            const bx = side * 5.85;
+            const wingSoffit = new THREE.Mesh(soffitGeo, soffitGlowMat);
+            wingSoffit.position.set(cx + side * 6.65, slabY - 0.18, faceDir * (TOWER_D / 2 - 0.18));
+            nightGlowGroup.add(wingSoffit);
+
             const projBox = new THREE.Mesh(
-              new THREE.BoxGeometry(2.9, 0.54, 0.92),
+              new THREE.BoxGeometry(2.95, 0.54, 0.94),
               fl % 2 === 0 ? brickMat : slabLightMat,
             );
-            projBox.position.set(bx, fy + 0.3, balZ + faceDir * 0.18);
+            projBox.position.set(side * 6.65, fy + 0.3, balZ + faceDir * 0.18);
             projBox.castShadow = true;
             t.add(projBox);
-            addPlanterFoliageRun(cx + bx, fy + 0.3, balZ + faceDir * 0.28, 2.6, 0.55, true, bloom);
 
-            const innerPlanter = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 0.6), slabLightMat);
-            innerPlanter.position.set(side * 3.1, fy + 0.24, balZ + faceDir * 0.05);
-            t.add(innerPlanter);
-            addPlanterFoliageRun(cx + side * 3.1, fy + 0.24, balZ + faceDir * 0.18, 2.1, 0.48, true, 'green');
+            const innerRail = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.56, 0.08), glassRailMat);
+            innerRail.position.set(side * 3.45, fy + 0.72, balZ - faceDir * 0.12);
+            t.add(innerRail);
+            const innerCap = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.07, 0.12), metalCapMat);
+            innerCap.position.set(side * 3.45, fy + 1.0, balZ - faceDir * 0.12);
+            t.add(innerCap);
+            const innerLedge = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.4, 0.6), slabLightMat);
+            innerLedge.position.set(side * 3.45, fy + 0.24, balZ + faceDir * 0.05);
+            t.add(innerLedge);
           }
         }
       }
 
+      // Side elevations with clean alternating slab projections
       for (const sideDir of [-1, 1]) {
         const fx = sideDir * (TOWER_W / 2 - 1.15);
         const balX = sideDir * (TOWER_W / 2 + 0.34);
-        for (const wz of [-2.85, 2.85]) {
+        for (const wz of [-2.95, 2.95]) {
           const sw = new THREE.Mesh(
             smallWinGeo,
             (fl + (wz > 0 ? 1 : 0)) % 4 === 0 ? windowDarkMat : windowMat,
@@ -764,171 +987,87 @@ export function buildTwinTowersScene(
           t.add(sw);
 
           const pSide = new THREE.Mesh(
-            new THREE.BoxGeometry(0.76, 0.44, 3.2),
+            new THREE.BoxGeometry(0.76, 0.44, 3.25),
             fl % 2 === 0 ? brickMat : slabLightMat,
           );
           pSide.position.set(balX, fy + 0.24, wz);
           t.add(pSide);
-          const sideBloom: 'green' | 'coral' | 'gold' = fl % 7 === 2 ? 'coral' : 'green';
-          addPlanterFoliageRun(cx + balX + sideDir * 0.14, fy + 0.26, wz, 2.9, 0.48, false, sideBloom);
         }
       }
 
       if (fl % 4 === 0) {
-        addWarmGlow(cx - 5.2, fy + 1.0, TOWER_D / 2 + 1.05, 5.4);
-        addWarmGlow(cx + 5.2, fy + 1.0, TOWER_D / 2 + 1.05, 5.4);
-        addWarmGlow(cx - 5.2, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
-        addWarmGlow(cx + 5.2, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
+        addWarmGlow(cx - 5.6, fy + 1.0, TOWER_D / 2 + 1.05, 5.4);
+        addWarmGlow(cx + 5.6, fy + 1.0, TOWER_D / 2 + 1.05, 5.4);
+        addWarmGlow(cx - 5.6, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
+        addWarmGlow(cx + 5.6, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
       }
     }
 
-    // Stepped Rooftop Terracotta Parapet Crown & Elevator Penthouse
-    const parapetH = 2.6;
-    const roofDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(TOWER_W - 0.8, 0.6, TOWER_D - 0.8),
-      charcoalMat,
-    );
-    roofDeck.position.y = TOWER_TOP_Y + 0.25;
-    roofDeck.receiveShadow = true;
-    t.add(roofDeck);
-
-    const pThick = 0.72;
-    for (const pz of [-TOWER_D / 2 + 0.45, TOWER_D / 2 - 0.45]) {
-      const pw = new THREE.Mesh(new THREE.BoxGeometry(TOWER_W, parapetH, pThick), brickMat);
-      pw.position.set(0, TOWER_TOP_Y + parapetH / 2, pz);
-      pw.castShadow = true;
-      t.add(pw);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(TOWER_W + 0.2, 0.22, pThick + 0.16), slabLightMat);
-      cap.position.set(0, TOWER_TOP_Y + parapetH + 0.1, pz);
-      t.add(cap);
+    // Build each tower's unique, deeply articulated upper stepped crown & rooftop core!
+    if (variant === 'A') {
+      buildTowerACrown(t, towerTopY);
+    } else {
+      buildTowerBCrown(t, towerTopY);
     }
-    for (const px of [-TOWER_W / 2 + 0.45, TOWER_W / 2 - 0.45]) {
-      const pw = new THREE.Mesh(new THREE.BoxGeometry(pThick, parapetH, TOWER_D), brickMat);
-      pw.position.set(px, TOWER_TOP_Y + parapetH / 2, 0);
-      pw.castShadow = true;
-      t.add(pw);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(pThick + 0.16, 0.22, TOWER_D + 0.2), slabLightMat);
-      cap.position.set(px, TOWER_TOP_Y + parapetH + 0.1, 0);
-      t.add(cap);
-    }
-
-    const mechH = variant === 'B' ? 4.3 : 3.6;
-    const mech = new THREE.Mesh(
-      new THREE.BoxGeometry(variant === 'A' ? 7.8 : 6.2, mechH, variant === 'A' ? 5.6 : 6.8),
-      variant === 'A' ? brickMat : charcoalMat,
-    );
-    mech.position.set(0, TOWER_TOP_Y + mechH / 2 + 0.2, variant === 'A' ? -1.4 : 0.8);
-    mech.castShadow = true;
-    t.add(mech);
-
-    const mechCap = new THREE.Mesh(
-      new THREE.BoxGeometry(variant === 'A' ? 8.2 : 6.6, 0.36, variant === 'A' ? 6.0 : 7.2),
-      slabLightMat,
-    );
-    mechCap.position.set(0, TOWER_TOP_Y + mechH + 0.38, variant === 'A' ? -1.4 : 0.8);
-    t.add(mechCap);
 
     return t;
   }
 
-  const towerA = buildTower(-12.6, 'A');
-  const towerB = buildTower(12.6, 'B');
+  const towerA = buildTower(-TOWER_X_OFF, 'A');
+  const towerB = buildTower(TOWER_X_OFF, 'B');
   root.add(towerA);
   root.add(towerB);
 
-  // Central Connecting Podium Deck: Swimming Pool, Loungers, Domed Gazebo & Drive-Through Base
+  // Central Connecting Podium Deck (aligned with Jaali level, sitting over G + P1 drive-through)
   const podium = new THREE.Group();
   podium.name = 'central-podium';
 
-  const podiumSlab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.9, 15.2), slabLightMat);
-  podiumSlab.position.set(0, BASE_Y - 0.3, 0);
+  const podiumSlab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.9, 15.6), slabLightMat);
+  podiumSlab.position.set(0, PODIUM_DECK_Y - 0.35, 0);
   podiumSlab.castShadow = true;
   podiumSlab.receiveShadow = true;
   podium.add(podiumSlab);
 
-  for (const pz of [-7.55, 7.55]) {
+  for (const pz of [-7.65, 7.65]) {
     const fascia = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.35, 0.45), brickMat);
-    fascia.position.set(0, BASE_Y - 0.75, pz);
+    fascia.position.set(0, P1_FLOOR_Y + 0.65, pz);
     podium.add(fascia);
-    addPlanterFoliageRun(0, BASE_Y + 0.15, pz + (pz > 0 ? 0.25 : -0.25), 9.2, 0.45, true, 'green');
+    const upperBand = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.72, 0.48), charcoalMat);
+    upperBand.position.set(0, PODIUM_DECK_Y - 0.45, pz);
+    podium.add(upperBand);
   }
 
-  // Batch ALL sculpted 3D terracotta flower pots, dark soil discs, basal leaves & blooming flowers!
-  if (potMatrices.length > 0) {
-    const potGeo = createFlowerPotGeometry();
-    const soilGeo = new THREE.CircleGeometry(0.24, 12);
-    soilGeo.rotateX(-Math.PI / 2);
-    soilGeo.translate(0, 0.48, 0);
-
-    const potInst = new THREE.InstancedMesh(potGeo, flowerPotMat, potMatrices.length);
-    const soilInst = new THREE.InstancedMesh(soilGeo, soilMat, potMatrices.length);
-    const stemGeo = new THREE.PlaneGeometry(0.62, 0.62);
-    stemGeo.rotateX(-Math.PI / 2);
-    stemGeo.translate(0, 0.52, 0);
-    const stemInst = new THREE.InstancedMesh(stemGeo, potStemMat, potMatrices.length);
-
-    for (let i = 0; i < potMatrices.length; i++) {
-      potInst.setMatrixAt(i, potMatrices[i]);
-      soilInst.setMatrixAt(i, potMatrices[i]);
-      stemInst.setMatrixAt(i, potMatrices[i]);
-    }
-    potInst.instanceMatrix.needsUpdate = true;
-    potInst.computeBoundingSphere();
-    soilInst.instanceMatrix.needsUpdate = true;
-    soilInst.computeBoundingSphere();
-    stemInst.instanceMatrix.needsUpdate = true;
-    stemInst.computeBoundingSphere();
-    root.add(potInst);
-    root.add(soilInst);
-    root.add(stemInst);
-  }
-
-  if (flowerEntries.length > 0) {
-    const bouquetGeo = createFlowerBouquetGeometry();
-    const flowerInst = new THREE.InstancedMesh(bouquetGeo, flowerPetalsMat, flowerEntries.length);
-    const tmpCol = new THREE.Color();
-    for (let i = 0; i < flowerEntries.length; i++) {
-      flowerInst.setMatrixAt(i, flowerEntries[i].matrix);
-      tmpCol.setHex(flowerEntries[i].colorHex);
-      flowerInst.setColorAt(i, tmpCol);
-    }
-    flowerInst.instanceMatrix.needsUpdate = true;
-    if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-    flowerInst.computeBoundingSphere();
-    root.add(flowerInst);
-  }
-
-  const pLawn = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.16, 14.4), grassMat);
-  pLawn.position.set(0, BASE_Y + 0.22, 0);
+  const pLawn = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.16, 14.8), grassMat);
+  pLawn.position.set(0, PODIUM_DECK_Y + 0.16, 0);
   pLawn.receiveShadow = true;
   podium.add(pLawn);
 
   // Turquoise Swimming Pool with crisp tiled coping & poolside loungers
   const poolBorder = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.28, 7.2), slabLightMat);
-  poolBorder.position.set(1.3, BASE_Y + 0.28, -2.6);
+  poolBorder.position.set(1.3, PODIUM_DECK_Y + 0.22, -2.6);
   poolBorder.receiveShadow = true;
   podium.add(poolBorder);
 
   const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 6.4), poolMat);
   poolWater.rotation.x = -Math.PI / 2;
-  poolWater.position.set(1.3, BASE_Y + 0.44, -2.6);
+  poolWater.position.set(1.3, PODIUM_DECK_Y + 0.38, -2.6);
   podium.add(poolWater);
 
   // 2 wooden poolside loungers beside pool edge
   for (const lz of [-4.2, -1.8]) {
     const lounger = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 1.75), woodSlatMat);
-    lounger.position.set(-2.35, BASE_Y + 0.44, lz);
+    lounger.position.set(-2.35, PODIUM_DECK_Y + 0.38, lz);
     lounger.castShadow = true;
     podium.add(lounger);
   }
 
   const poolGlowLight = new THREE.PointLight(0x3adbd2, 22, 20, 1.4);
-  poolGlowLight.position.set(1.3, BASE_Y + 1.5, -2.6);
+  poolGlowLight.position.set(1.3, PODIUM_DECK_Y + 1.5, -2.6);
   podium.add(poolGlowLight);
 
   // Sculpted White Circular Gazebo / Pavilion
   const gazebo = new THREE.Group();
-  gazebo.position.set(-1.6, BASE_Y + 0.3, 3.2);
+  gazebo.position.set(-1.6, PODIUM_DECK_Y + 0.24, 3.2);
   const gBase = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.15, 0.38, 18), gazeboStoneMat);
   gBase.position.y = 0.19;
   gazebo.add(gBase);
@@ -957,22 +1096,23 @@ export function buildTwinTowersScene(
   gazeboLamp.position.set(0, 2.2, 0);
   gazebo.add(gazeboLamp);
   podium.add(gazebo);
-  addWarmGlow(-1.6, BASE_Y + 2.2, 3.2, 5.8);
+  addWarmGlow(-1.6, PODIUM_DECK_Y + 2.2, 3.2, 5.8);
 
   for (const px of [-2.4, 2.4]) {
-    for (const pz of [-6.2, 6.2]) {
+    for (const pz of [-6.4, 6.4]) {
       const colGroup = new THREE.Group();
       colGroup.position.set(px, 0, pz);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 1.18), stonePlinthMat);
-      base.position.y = 0.28;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.52, 1.16), stonePlinthMat);
+      base.position.y = 0.26;
       colGroup.add(base);
-      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.96, STILT_H - 0.72, 0.96), stiltBrickMat);
-      shaft.position.y = 0.56 + (STILT_H - 0.72) / 2;
+      const shaftH = PODIUM_DECK_Y - 0.94;
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.94, shaftH, 0.94), stiltBrickMat);
+      shaft.position.y = 0.52 + shaftH / 2;
       shaft.castShadow = true;
       shaft.receiveShadow = true;
       colGroup.add(shaft);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 1.18), stonePlinthMat);
-      cap.position.y = STILT_H - 0.11;
+      cap.position.y = PODIUM_DECK_Y - 0.52;
       colGroup.add(cap);
       podium.add(colGroup);
     }
@@ -986,7 +1126,7 @@ export function buildTwinTowersScene(
   siteGround.receiveShadow = true;
   root.add(siteGround);
 
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(58, 0.14, 39), asphaltMat);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(62, 0.14, 39), asphaltMat);
   apron.position.set(0, 0.0, 2.5);
   apron.receiveShadow = true;
   root.add(apron);
@@ -995,7 +1135,7 @@ export function buildTwinTowersScene(
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xc8ccd2 });
   const bayLineGeo = new THREE.PlaneGeometry(4.4, 0.12);
   bayLineGeo.rotateX(-Math.PI / 2);
-  for (const rowX of [-23.5, 23.5]) {
+  for (const rowX of [-26.2, 26.2]) {
     for (let z = -12; z <= 16; z += 3.5) {
       const l = new THREE.Mesh(bayLineGeo, lineMat);
       l.position.set(rowX, 0.08, z);
@@ -1059,18 +1199,18 @@ export function buildTwinTowersScene(
 
   // Warm perimeter bollard & streetlamp lights + glowing ground pools
   const bollardPositions: Array<[number, number]> = [
-    [-25, 19],
-    [-16, 19],
+    [-26.5, 19],
+    [-16.5, 19],
     [-12, 25],
     [-2, 19],
     [8, 19],
-    [18, 19],
-    [26, 14],
-    [26, 0],
-    [26, -12],
-    [-26, 14],
-    [-26, 0],
-    [-26, -12],
+    [18.5, 19],
+    [28.5, 14],
+    [28.5, 0],
+    [28.5, -12],
+    [-28.5, 14],
+    [-28.5, 0],
+    [-28.5, -12],
   ];
   for (const [bx, bz] of bollardPositions) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.4, 8), charcoalMat);
@@ -1086,10 +1226,10 @@ export function buildTwinTowersScene(
   // Compound perimeter wall enclosing the parking court
   const wallH = 1.65;
   for (const [wx, wz, ww, wd] of [
-    [-29, 2.5, 0.45, 39],
-    [29, 2.5, 0.45, 39],
-    [0, -17, 58, 0.45],
-    [13.5, 22, 31, 0.45],
+    [-31, 2.5, 0.45, 39],
+    [31, 2.5, 0.45, 39],
+    [0, -17, 62, 0.45],
+    [14.5, 22, 33, 0.45],
   ] as Array<[number, number, number, number]>) {
     const cw = new THREE.Mesh(new THREE.BoxGeometry(ww, wallH, wd), slabLightMat);
     cw.position.set(wx, wallH / 2, wz);
@@ -1097,23 +1237,22 @@ export function buildTwinTowersScene(
     root.add(cw);
   }
 
-  // Parked Cars under stilts & along perimeter driveways (16 clearcoat cars with AO shadows!)
-  const carColors = [0xeaeaea, 0x2e3238, 0xbfc4ca, 0x4b5563, 0xd8dce0, 0x7c463c];
+  // Parked Cars under Ground stilts (centered cleanly between structural piers!) & perimeter driveways
   const carSpecs: Array<[number, number, number]> = [
-    [-16.2, 6.2, 0],
-    [-12.6, 6.2, 0],
-    [-9.0, 6.2, 0],
-    [9.0, 6.2, 0],
-    [12.6, 6.2, 0],
-    [16.2, 6.2, 0],
-    [-23.5, 11.5, Math.PI / 2],
-    [-23.5, 4.5, Math.PI / 2],
-    [-23.5, -2.5, Math.PI / 2],
-    [-23.5, -9.5, Math.PI / 2],
-    [23.5, 12.5, -Math.PI / 2],
-    [23.5, 5.5, -Math.PI / 2],
-    [23.5, -1.5, -Math.PI / 2],
-    [23.5, -8.5, -Math.PI / 2],
+    [-19.4, 5.4, 0],
+    [-15.4, 5.4, 0],
+    [-11.4, 5.4, 0],
+    [7.4, 5.4, 0],
+    [11.4, 5.4, 0],
+    [19.4, 5.4, 0],
+    [-26.2, 11.5, Math.PI / 2],
+    [-26.2, 4.5, Math.PI / 2],
+    [-26.2, -2.5, Math.PI / 2],
+    [-26.2, -9.5, Math.PI / 2],
+    [26.2, 12.5, -Math.PI / 2],
+    [26.2, 5.5, -Math.PI / 2],
+    [26.2, -1.5, -Math.PI / 2],
+    [26.2, -8.5, -Math.PI / 2],
     [-7.5, 36.5, Math.PI],
     [2.0, -13.0, Math.PI / 2],
   ];
