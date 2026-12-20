@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   buildTwinTowersScene,
+  HoveredFloorInfo,
   TOWER_PRESETS,
   TowerLightingMode,
   TowerPreset,
@@ -20,6 +21,8 @@ interface TwinTowersViewportProps {
   lightingMode: TowerLightingMode;
   showTrees: boolean;
   showContext: boolean;
+  onHoverFloor?: (info: HoveredFloorInfo | null) => void;
+  onSelectFloor?: (info: HoveredFloorInfo) => void;
 }
 
 const _targetPos = new THREE.Vector3();
@@ -41,9 +44,16 @@ function detectSoftwareGl(): boolean {
 }
 
 export const TwinTowersViewport = forwardRef<TwinTowersViewportHandle, TwinTowersViewportProps>(
-  function TwinTowersViewport({ lightingMode, showTrees, showContext }, ref) {
+  function TwinTowersViewport(
+    { lightingMode, showTrees, showContext, onHoverFloor, onSelectFloor },
+    ref,
+  ) {
     const mountRef = useRef<HTMLDivElement | null>(null);
     const [webglUnavailable, setWebglUnavailable] = useState(false);
+    const onHoverRef = useRef(onHoverFloor);
+    const onSelectRef = useRef(onSelectFloor);
+    onHoverRef.current = onHoverFloor;
+    onSelectRef.current = onSelectFloor;
 
     const stateRef = useRef<{
       renderer: THREE.WebGLRenderer;
@@ -229,6 +239,69 @@ export const TwinTowersViewport = forwardRef<TwinTowersViewportHandle, TwinTower
       controls.addEventListener('start', onControlStart);
       controls.addEventListener('change', requestRender);
 
+      // Interactive per-floor hover (translucent red glow) & drag-safe click/tap selection
+      const raycaster = new THREE.Raycaster();
+      const pointerNdc = new THREE.Vector2();
+      let pointerDown = false;
+      let downX = 0;
+      let downY = 0;
+      let lastRaycastAt = 0;
+
+      const pickFloorAt = (clientX: number, clientY: number): HoveredFloorInfo | null => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(controller.floorHitMeshes, false);
+        if (hits.length === 0) return null;
+        return (hits[0].object.userData.floorInfo as HoveredFloorInfo | undefined) ?? null;
+      };
+
+      const applyHover = (info: HoveredFloorInfo | null) => {
+        renderer.domElement.style.cursor = info ? 'pointer' : '';
+        if (controller.setHoveredFloor(info)) {
+          onHoverRef.current?.(info);
+          requestRender();
+        }
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (pointerDown) return;
+        const now = performance.now();
+        if (now - lastRaycastAt < 28) return;
+        lastRaycastAt = now;
+        applyHover(pickFloorAt(e.clientX, e.clientY));
+      };
+
+      const onPointerDown = (e: PointerEvent) => {
+        pointerDown = true;
+        downX = e.clientX;
+        downY = e.clientY;
+      };
+
+      const onPointerUp = (e: PointerEvent) => {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        pointerDown = false;
+        if (moved < 6) {
+          const hit = pickFloorAt(e.clientX, e.clientY);
+          if (hit) {
+            applyHover(null);
+            onSelectRef.current?.(hit);
+          }
+        }
+      };
+
+      const onPointerLeave = () => {
+        pointerDown = false;
+        applyHover(null);
+      };
+
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      renderer.domElement.addEventListener('pointerup', onPointerUp);
+      renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+
       const onResize = () => {
         const nw = container.clientWidth || window.innerWidth;
         const nh = container.clientHeight || window.innerHeight;
@@ -257,6 +330,11 @@ export const TwinTowersViewport = forwardRef<TwinTowersViewportHandle, TwinTower
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
         window.removeEventListener('resize', onResize);
+        renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+        renderer.domElement.removeEventListener('pointerup', onPointerUp);
+        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+        renderer.domElement.style.cursor = '';
         controls.removeEventListener('start', onControlStart);
         controls.removeEventListener('change', requestRender);
         controls.dispose();

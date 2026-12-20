@@ -23,8 +23,19 @@ export const TOWER_PRESETS: TowerPreset[] = [
   { id: 'top', label: 'Top', position: [0.0, 126.0, 16.0], target: [0.0, 8.0, 0.0] },
 ];
 
+export interface HoveredFloorInfo {
+  tower: 'A' | 'B';
+  towerName: string;
+  floor: number;
+  totalFloors: number;
+  unitCode: string;
+  planId: 'courtyard' | 'loft';
+}
+
 export interface TwinTowersSceneController {
   root: THREE.Group;
+  floorHitMeshes: THREE.Mesh[];
+  setHoveredFloor: (info: HoveredFloorInfo | null) => boolean;
   applyLighting: (mode: TowerLightingMode) => void;
   syncSkyToCamera: (cameraPos: THREE.Vector3) => void;
   setTreesVisible: (visible: boolean) => void;
@@ -303,6 +314,62 @@ export function buildTwinTowersScene(
   const TOWER_W = 17.4;
   const TOWER_D = 16.4;
   const TOWER_X_OFF = 13.4;
+
+  // Interactive per-floor hover hit proxies & shared translucent RED highlight wrap
+  const floorHitMeshes: THREE.Mesh[] = [];
+  const floorHitMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false,
+  });
+  const floorHitGeo = new THREE.BoxGeometry(TOWER_W + 1.4, FLOOR_H - 0.04, TOWER_D + 1.4);
+
+  const highlightGeo = new THREE.BoxGeometry(TOWER_W + 1.56, FLOOR_H - 0.02, TOWER_D + 1.56);
+  const highlightMat = new THREE.MeshStandardMaterial({
+    color: 0xff2838,
+    emissive: new THREE.Color(0xff1a2b),
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const highlightEdgeGeo = new THREE.EdgesGeometry(highlightGeo);
+  const highlightEdgeMat = new THREE.LineBasicMaterial({
+    color: 0xff7078,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  });
+  const floorHighlightGroup = new THREE.Group();
+  floorHighlightGroup.name = 'hovered-floor-highlight';
+  floorHighlightGroup.visible = false;
+  const highlightMesh = new THREE.Mesh(highlightGeo, highlightMat);
+  highlightMesh.renderOrder = 25;
+  const highlightLines = new THREE.LineSegments(highlightEdgeGeo, highlightEdgeMat);
+  highlightLines.renderOrder = 26;
+  floorHighlightGroup.add(highlightMesh);
+  floorHighlightGroup.add(highlightLines);
+  root.add(floorHighlightGroup);
+
+  let activeHoverKey: string | null = null;
+  function setHoveredFloor(info: HoveredFloorInfo | null): boolean {
+    const nextKey = info ? `${info.tower}-${info.floor}` : null;
+    if (nextKey === activeHoverKey) return false;
+    activeHoverKey = nextKey;
+    if (!info) {
+      floorHighlightGroup.visible = false;
+      return true;
+    }
+    const cx = info.tower === 'A' ? -TOWER_X_OFF : TOWER_X_OFF;
+    const fy = BASE_Y + (info.floor - 1) * FLOOR_H + FLOOR_H / 2;
+    floorHighlightGroup.position.set(cx, fy, 0);
+    floorHighlightGroup.visible = true;
+    return true;
+  }
 
   const carColors = [0xeaeaea, 0x2e3238, 0xbfc4ca, 0x4b5563, 0xd8dce0, 0x7c463c];
 
@@ -1001,6 +1068,21 @@ export function buildTwinTowersScene(
         addWarmGlow(cx - 5.6, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
         addWarmGlow(cx + 5.6, fy + 1.0, -TOWER_D / 2 - 1.05, 5.4);
       }
+
+      // Register invisible raycast hit proxy wrapping this entire residential floor band
+      const floorNum = fl + 1;
+      const hitMesh = new THREE.Mesh(floorHitGeo, floorHitMat);
+      hitMesh.position.set(0, fy + FLOOR_H / 2, 0);
+      hitMesh.userData.floorInfo = {
+        tower: variant,
+        towerName: variant === 'A' ? 'West Tower' : 'East Tower',
+        floor: floorNum,
+        totalFloors: floors,
+        unitCode: `${variant}-${floorNum}01`,
+        planId: variant === 'A' ? 'courtyard' : 'loft',
+      } satisfies HoveredFloorInfo;
+      t.add(hitMesh);
+      floorHitMeshes.push(hitMesh);
     }
 
     // Build each tower's unique, deeply articulated upper stepped crown & rooftop core!
@@ -1467,6 +1549,8 @@ export function buildTwinTowersScene(
 
   return {
     root,
+    floorHitMeshes,
+    setHoveredFloor,
     applyLighting,
     syncSkyToCamera: (cameraPos: THREE.Vector3) => {
       skyDome.mesh.position.copy(cameraPos);
@@ -1484,7 +1568,11 @@ export function buildTwinTowersScene(
       const mats = new Set<THREE.Material>();
       root.traverse((obj) => {
         if (obj === skyDome.mesh) return;
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
+        if (
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.InstancedMesh ||
+          obj instanceof THREE.LineSegments
+        ) {
           geos.add(obj.geometry);
           const m = obj.material;
           if (Array.isArray(m)) m.forEach((mat) => mats.add(mat));

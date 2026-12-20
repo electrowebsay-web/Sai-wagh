@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { ArCameraOverlay } from './components/ArCameraOverlay';
 import { ControlDock } from './components/ControlDock';
 import { FloorPlanViewport, ViewportHandle } from './components/FloorPlanViewport';
@@ -14,7 +14,12 @@ import {
   SelectedRoomInfo,
   UploadedPlanState,
 } from './floorplan/types';
-import { TOWER_PRESETS, TowerLightingMode, TowerPreset } from './twintowers/buildTwinTowers';
+import {
+  HoveredFloorInfo,
+  TOWER_PRESETS,
+  TowerLightingMode,
+  TowerPreset,
+} from './twintowers/buildTwinTowers';
 
 const UPLOADED_PRESETS: CameraPreset[] = [
   { id: 'hero', label: 'Hero', position: [13.5, 12.8, 14.5], target: [0, 0.2, 0] },
@@ -33,6 +38,8 @@ export default function App() {
   const [towerPresetId, setTowerPresetId] = useState<string>('hero');
   const [showTrees, setShowTrees] = useState<boolean>(true);
   const [showContext, setShowContext] = useState<boolean>(true);
+  const [hoveredFloor, setHoveredFloor] = useState<HoveredFloorInfo | null>(null);
+  const [selectedFloor, setSelectedFloor] = useState<HoveredFloorInfo | null>(null);
 
   const [activePlanId, setActivePlanId] = useState<string>(SAMPLE_PLANS[0].id);
   const [uploadedPlan, setUploadedPlan] = useState<UploadedPlanState | null>(null);
@@ -74,19 +81,63 @@ export default function App() {
     ? UPLOADED_PRESETS
     : activeSamplePlan?.presets ?? SAMPLE_PLANS[0].presets;
 
-  // Keyboard shortcut 'H' to toggle dock (Zen mode)
+  const handleBackToTowers = useCallback(() => {
+    setSelectedRoom(null);
+    setSelectedFloor(null);
+    setHoveredFloor(null);
+    setActiveView('towers');
+  }, []);
+
+  const handleStepFloor = useCallback((delta: number) => {
+    setSelectedFloor((prev) => {
+      if (!prev) return prev;
+      const nextFloor = Math.max(1, Math.min(prev.totalFloors, prev.floor + delta));
+      if (nextFloor === prev.floor) return prev;
+      return {
+        ...prev,
+        floor: nextFloor,
+        unitCode: `${prev.tower}-${nextFloor}01`,
+      };
+    });
+  }, []);
+
+  // Keyboard shortcuts: 'H' toggles dock, 'Esc' exits floor flat view, Up/Down step floors
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'h' || e.key === 'H') {
         setDockCollapsed((prev) => !prev);
+      } else if (e.key === 'Escape' && activeView === 'floorplan' && selectedFloor && !arActive) {
+        handleBackToTowers();
+      } else if (activeView === 'floorplan' && selectedFloor && !arActive) {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          handleStepFloor(1);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          handleStepFloor(-1);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeView, selectedFloor, arActive, handleBackToTowers, handleStepFloor]);
+
+  const handleSelectBuildingFloor = useCallback((info: HoveredFloorInfo) => {
+    setHoveredFloor(null);
+    setSelectedFloor(info);
+    setSelectedRoom(null);
+    setActiveView('floorplan');
+    setActivePlanId(info.planId);
+    setActivePresetId('hero');
+    setWallScale(1.0);
+    const targetPlan = SAMPLE_PLANS.find((p) => p.id === info.planId);
+    const hero = targetPlan ? targetPlan.presets[0] : UPLOADED_PRESETS[0];
+    viewportRef.current?.flyToPreset(hero);
   }, []);
 
   const handleSelectPlan = useCallback((id: string) => {
+    setSelectedFloor(null);
     setActiveView('floorplan');
     setActivePlanId(id);
     setSelectedRoom(null);
@@ -204,17 +255,21 @@ export default function App() {
 
   const titleName = isTowers
     ? 'Twin Towers'
-    : isUploadedActive
-      ? uploadedPlan?.name ?? 'Uploaded Plan'
-      : activeSamplePlan?.name ?? 'Plano 3D';
+    : selectedFloor
+      ? `${selectedFloor.towerName} · Floor ${selectedFloor.floor}`
+      : isUploadedActive
+        ? uploadedPlan?.name ?? 'Uploaded Plan'
+        : activeSamplePlan?.name ?? 'Plano 3D';
 
   const titleMeta = isTowers
-    ? 'G+P1+21 & G+P1+22 Floors · Podium Pool & Courtyard'
+    ? 'G+P1+21 & G+P1+22 Floors · Hover or click any floor'
     : arActive
       ? `${Math.round(arMetrics.targetSqFt).toLocaleString()} sq ft · ${arMetrics.widthFt.toFixed(1)} × ${arMetrics.depthFt.toFixed(1)} ft`
-      : isUploadedActive
-        ? `${uploadedPlan?.rects.length ?? 0} wall segments · Extruded from image`
-        : `${activeSamplePlan?.subtitle ?? ''} · ${activeSamplePlan?.totalAreaSqm.toFixed(1) ?? ''} m²`;
+      : selectedFloor
+        ? `Unit ${selectedFloor.unitCode} · Level ${selectedFloor.floor} of ${selectedFloor.totalFloors} · ${activeSamplePlan?.totalAreaSqm.toFixed(1) ?? ''} m²`
+        : isUploadedActive
+          ? `${uploadedPlan?.rects.length ?? 0} wall segments · Extruded from image`
+          : `${activeSamplePlan?.subtitle ?? ''} · ${activeSamplePlan?.totalAreaSqm.toFixed(1) ?? ''} m²`;
 
   return (
     <main className="relative h-screen w-screen overflow-hidden">
@@ -225,6 +280,8 @@ export default function App() {
           lightingMode={towerLighting}
           showTrees={showTrees}
           showContext={showContext}
+          onHoverFloor={setHoveredFloor}
+          onSelectFloor={handleSelectBuildingFloor}
         />
       ) : (
         <FloorPlanViewport
@@ -261,6 +318,76 @@ export default function App() {
         >
           {titleMeta}
         </p>
+
+        {/* Live hovered floor indicator when pointing at any floor on Twin Towers */}
+        {isTowers && hoveredFloor && (
+          <div
+            className={`mt-2 inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+              isDark
+                ? 'border-red-500/45 bg-[#1b1419]/92 text-[#fdecee]'
+                : 'border-red-500/40 bg-[#fff5f5]/95 text-[#7f1d1d]'
+            }`}
+          >
+            <span className="h-2 w-2 rounded-full bg-red-500" />
+            <span className="font-semibold">{hoveredFloor.towerName}</span>
+            <span className="opacity-40">·</span>
+            <span className="font-mono-nums">
+              Floor {hoveredFloor.floor} / {hoveredFloor.totalFloors}
+            </span>
+            <span className="opacity-40">·</span>
+            <span className="text-[11px] opacity-80">Click for 3D flat</span>
+          </div>
+        )}
+
+        {/* Quick Back & Floor Stepper bar when inspecting a building floor's 3D map */}
+        {!isTowers && selectedFloor && !arActive && (
+          <div className="pointer-events-auto mt-2.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleBackToTowers}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                isDark
+                  ? 'border-white/14 bg-[#1a1d24]/94 text-[#f2efe9] hover:bg-[#262a34]'
+                  : 'border-[#1f2023]/14 bg-[#faf8f4]/96 text-[#1f2023] hover:bg-[#eeebe4]'
+              }`}
+              title="Back to Twin Towers (Esc)"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Towers</span>
+            </button>
+            <div
+              className={`inline-flex h-8 items-center rounded-lg border ${
+                isDark
+                  ? 'border-white/14 bg-[#1a1d24]/94 text-[#f2efe9]'
+                  : 'border-[#1f2023]/14 bg-[#faf8f4]/96 text-[#1f2023]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => handleStepFloor(-1)}
+                disabled={selectedFloor.floor <= 1}
+                className="flex h-full w-7 items-center justify-center rounded-l-lg disabled:opacity-35 hover:bg-black/10"
+                aria-label="Previous floor"
+                title="Floor down (ArrowDown)"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+              <span className="px-2 font-mono-nums text-[11px] font-semibold">
+                F{selectedFloor.floor}/{selectedFloor.totalFloors}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStepFloor(1)}
+                disabled={selectedFloor.floor >= selectedFloor.totalFloors}
+                className="flex h-full w-7 items-center justify-center rounded-r-lg disabled:opacity-35 hover:bg-black/10"
+                aria-label="Next floor"
+                title="Floor up (ArrowUp)"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Quiet inline room readout when user clicks any room in floor plan mode */}
         {!isTowers && selectedRoom && (
@@ -329,10 +456,7 @@ export default function App() {
           samplePlans={SAMPLE_PLANS}
           activePlanId={activePlanId}
           onSelectPlan={handleSelectPlan}
-          onSelectTwinTowers={() => {
-            setSelectedRoom(null);
-            setActiveView('towers');
-          }}
+          onSelectTwinTowers={handleBackToTowers}
           uploadedPlan={uploadedPlan}
           onUploadFile={handleUploadFile}
           presets={presets}
