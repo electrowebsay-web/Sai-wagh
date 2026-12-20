@@ -1,0 +1,6 @@
+{
+  "name": "Plano 3D",
+  "description": "Interactive 3D architectural floor plan studio with furnished room models, cutaway controls, instant blueprint image extrusion, and AR/VR camera area preview.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
